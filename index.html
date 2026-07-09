@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+  <title>FSGS Protocol · Interactive Clinical Tool</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif; }
+    body { background: #f0f6fc; min-height: 100vh; display: flex; justify-content: center; padding: 2rem 1rem; }
+    .container { max-width: 1400px; width: 100%; }
+    
+    .protocol-header {
+      background: linear-gradient(145deg, #0b2b4a, #1a4a6f); color: white; padding: 1.8rem 2rem;
+      border-radius: 28px 28px 20px 20px; box-shadow: 0 12px 24px rgba(0,20,40,0.25); margin-bottom: 2rem;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    }
+    .protocol-header h1 { font-weight: 600; font-size: 1.9rem; display: flex; align-items: center; gap: 12px; }
+    .protocol-header h1 i { background: rgba(255,255,255,0.15); padding: 10px 14px; border-radius: 60px; font-size: 1.6rem; }
+    .badge-2026 { background: #ffd966; color: #1a3b4e; font-weight: 700; font-size: 0.9rem; padding: 0.4rem 1.2rem; border-radius: 60px; }
+    
+    .step-card {
+      background: white; border-radius: 32px; padding: 2rem; margin-bottom: 2.2rem;
+      box-shadow: 0 6px 20px rgba(0,30,60,0.08); border: 1px solid rgba(255,255,255,0.5);
+    }
+    .step-title {
+      display: flex; align-items: center; gap: 12px; font-size: 1.5rem; font-weight: 600;
+      color: #0b2b4a; margin-bottom: 1.2rem; border-bottom: 2px solid #e5f0fa; padding-bottom: 0.8rem;
+    }
+    .step-title i { background: #d4e3f0; color: #1a4a6f; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 60px; }
+    
+    .grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.8rem; margin: 1.2rem 0 0.8rem; }
+    .grid-3col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; margin: 1rem 0; }
+    @media (max-width: 900px) { .grid-3col { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 700px) { .grid-2col { grid-template-columns: 1fr; } .grid-3col { grid-template-columns: 1fr; } .protocol-header { flex-direction: column; } }
+    
+    .option-group { background: #f9fbfd; padding: 1.2rem 1.4rem; border-radius: 24px; border-left: 5px solid #2a7faa; }
+    .option-group label { display: flex; align-items: center; gap: 14px; font-weight: 500; color: #12344d; cursor: pointer; padding: 0.5rem 0.2rem; border-radius: 12px; }
+    .option-group label:hover { background: #e8f0f8; }
+    .option-group input[type="radio"] { width: 20px; height: 20px; accent-color: #1a6b9e; }
+    
+    .pill { display: inline-block; color: white; font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.8rem; border-radius: 60px; text-transform: uppercase; white-space: nowrap; }
+    .pill.green { background: #197a4e; } .pill.orange { background: #b45f2b; } .pill.purple { background: #5f3b8c; }
+    .pill.red { background: #c0392b; } .pill.blue { background: #2980b9; } .pill.teal { background: #16a085; }
+    .pill.gold { background: #b8860b; } .pill.pink { background: #e84393; }
+    
+    .btn-reset { background: transparent; border: 2px solid #b6cfdf; color: #1f4a69; padding: 0.5rem 1.5rem; border-radius: 60px; font-weight: 600; cursor: pointer; }
+    .btn-reset:hover { background: #d4e5f2; }
+    .btn-primary { background: #1a6b9e; color: white; border: none; padding: 0.6rem 1.8rem; border-radius: 60px; font-weight: 600; cursor: pointer; }
+    .btn-primary:hover { background: #155a84; }
+    .btn-small { background: #f0f4f8; border: 1px solid #c7ddec; color: #1a4a6f; padding: 0.3rem 0.8rem; border-radius: 60px; font-weight: 600; font-size: 0.75rem; cursor: pointer; }
+    
+    .gantt-container { position: relative; width: 100%; margin: 1rem 0; }
+    .chart-container { position: relative; height: 400px; width: 100%; margin: 1rem 0; }
+    
+    .med-edit-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin: 0.5rem 0; }
+    .med-edit-table th { background: #1a4a6f; color: white; padding: 0.7rem 0.6rem; text-align: left; font-weight: 600; font-size: 0.82rem; }
+    .med-edit-table td { padding: 0.5rem 0.6rem; border-bottom: 1px solid #d9e6f0; }
+    .med-edit-table tr:nth-child(even) { background: #f8fbfd; }
+    .med-edit-table input[type="number"] { width: 60px; padding: 4px 6px; border: 1px solid #c7ddec; border-radius: 6px; text-align: center; }
+    
+    .med-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .med-table th { background: #1a4a6f; color: white; padding: 0.6rem 0.5rem; text-align: left; font-size: 0.8rem; position: sticky; top: 0; z-index: 1; }
+    .med-table td { padding: 0.5rem; border-bottom: 1px solid #d9e6f0; font-size: 0.8rem; line-height: 1.4; }
+    .med-table tr:nth-child(even) { background: #f8fbfd; }
+    .med-table-scroll { max-height: 500px; overflow-y: auto; border: 1px solid #d2e5f5; border-radius: 12px; }
+    
+    .genetic-alert { background: #fdf2f8; border-radius: 20px; padding: 1rem 1.6rem; margin: 1rem 0; border-left: 6px solid #e84393; }
+    .genetic-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin: 0.8rem 0; }
+    .genetic-table th { background: #6c3483; color: white; padding: 0.6rem 0.5rem; text-align: left; font-size: 0.8rem; }
+    .genetic-table td { padding: 0.5rem; border-bottom: 1px solid #d9e6f0; line-height: 1.4; }
+    .genetic-table tr:nth-child(even) { background: #fdf2f8; }
+    
+    .section-label { font-weight: 700; color: #1a4a6f; margin: 1.5rem 0 0.5rem; display: flex; align-items: center; gap: 8px; font-size: 1.1rem; }
+    .highlight-box { background: #fef9e7; border: 1px solid #f9e79f; border-radius: 16px; padding: 1rem 1.4rem; margin: 0.8rem 0; }
+    .followup-table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.88rem; }
+    .followup-table th { background: #1a4a6f; color: white; padding: 0.7rem 0.6rem; text-align: left; font-size: 0.85rem; }
+    .followup-table td { padding: 0.6rem; border-bottom: 1px solid #d9e6f0; font-size: 0.85rem; }
+    .followup-table tr:nth-child(even) { background: #f5f9fc; }
+    .table-responsive { overflow-x: auto; margin: 1rem 0; }
+    .footnote { font-size: 0.9rem; color: #2b577a; background: #f2f8ff; padding: 1rem 1.6rem; border-radius: 40px; margin-top: 1.8rem; border: 1px dashed #89b9d9; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .variant-card { background: #f8fbfd; border: 1px solid #dce8f2; border-radius: 16px; padding: 1rem; cursor: pointer; transition: all 0.2s; }
+    .variant-card:hover { background: #eef5fa; }
+    .variant-card.active { background: #dceaf5; border-color: #2a7faa; border-width: 2px; }
+    .monitoring-alert { background: #fff9e6; border-left: 4px solid #f0c040; padding: 1rem 1.4rem; border-radius: 12px; margin: 1rem 0; }
+    .info-badge { background: #e3f0fa; padding: 0.2rem 0.8rem; border-radius: 40px; font-size: 0.8rem; font-weight: 600; color: #004070; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="protocol-header">
+    <h1><i class="fas fa-notes-medical"></i> FSGS Protocol</h1>
+    <span class="badge-2026"><i class="fas fa-calendar-check"></i> 2026 Update · Sparsentan approved</span>
+  </div>
+
+  <!-- STEP 1: CLASSIFICATION + GENETIC GUIDANCE -->
+  <div class="step-card">
+    <div class="step-title"><i class="fas fa-stethoscope"></i> 1. Classify FSGS type</div>
+    <div class="grid-2col">
+      <div class="option-group" role="radiogroup">
+        <p style="font-weight:600; color:#0b3a54; margin-bottom:12px;"><i class="fas fa-dna"></i> Select FSGS type</p>
+        <label><input type="radio" name="fstype" value="primary" checked> Primary (immune)</label>
+        <label><input type="radio" name="fstype" value="secondary"> Secondary (adaptive/viral/drug)</label>
+        <label><input type="radio" name="fstype" value="genetic"> Genetic (family/syndromic)</label>
+        <label><input type="radio" name="fstype" value="unknown"> Undetermined</label>
+      </div>
+      <div class="option-group" style="border-left-color:#7f8c8d;">
+        <p style="font-weight:600; color:#0b3a54; margin-bottom:12px;"><i class="fas fa-vial"></i> Key workup</p>
+        <div style="font-size:0.95rem; line-height:1.7; color:#1c405b;">
+          • Proteinuria > 3.5 g/d<br>• Serum albumin, creatinine<br>• HIV, HBV, HCV, CMV, Parvo B19<br>• Genetic panel if high suspicion
+        </div>
+      </div>
+    </div>
+
+    <!-- GENETIC TESTING GUIDANCE -->
+    <div class="genetic-alert">
+      <div class="section-label" style="margin-top:0; color:#c2185b;"><i class="fas fa-dna"></i> When to Suspect Genetic FSGS</div>
+      <div class="grid-2col">
+        <div>
+          <table class="genetic-table">
+            <thead><tr><th>Scenario</th><th>Suspect Gene(s)</th><th>Key Features</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Young Black/African American</strong> (13-45 yr)</td><td><span class="pill pink">APOL1</span></td><td>G1/G2 alleles, rapid ESKD, collapsing variant, 7-10x risk with 2 alleles</td></tr>
+              <tr><td><strong>Child/Adolescent</strong> (< 18 yr)</td><td><span class="pill pink">NPHS1, NPHS2, WT1</span></td><td>Congenital/infantile NS; WT1: genital anomalies, Wilms tumor risk</td></tr>
+              <tr><td><strong>Young Adult steroid-resistant</strong> (18-35)</td><td><span class="pill pink">NPHS2, TRPC6, ACTN4</span></td><td>NPHS2 most common; TRPC6: teens/20s; ACTN4: adult-onset</td></tr>
+              <tr><td><strong>Familial FSGS</strong></td><td><span class="pill pink">INF2, COQ2, ARHGAP24</span></td><td>INF2: AD + Charcot-Marie-Tooth; COQ2: treatable with CoQ10!</td></tr>
+              <tr><td><strong>Alport mimic</strong></td><td><span class="pill pink">COL4A3/4/5</span></td><td>Hearing loss + renal; thin BM on EM; can present as FSGS</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <div class="highlight-box">
+            <p><strong><i class="fas fa-check-circle" style="color:#27ae60;"></i> Strongly recommend genetic testing if:</strong></p>
+            <ul style="margin-left:1.5rem; line-height:1.8; font-size:0.88rem;">
+              <li>Age < 25 with steroid-resistant NS</li>
+              <li>Family history of FSGS/CKD/NS</li>
+              <li>Syndromic features (genital, skeletal, neuro)</li>
+              <li>Black ancestry + collapsing FSGS</li>
+              <li>Resistance to all immunosuppression</li>
+              <li>Congenital/infantile presentation (< 1 yr)</li>
+            </ul>
+          </div>
+          <div class="highlight-box">
+            <p><strong><i class="fas fa-lightbulb" style="color:#f39c12;"></i> Consider testing if:</strong></p>
+            <ul style="margin-left:1.5rem; line-height:1.8; font-size:0.88rem;">
+              <li>Steroid-resistant at any age (< 45)</li>
+              <li>No response to CNIs after 4-6 months</li>
+              <li>Recurrent FSGS post-transplant</li>
+              <li>African ancestry + proteinuria > 1g/d</li>
+            </ul>
+          </div>
+          <p style="font-size:0.85rem; margin-top:0.5rem;"><strong>💡 Pearl:</strong> COQ2 mutations → CoQ10 deficiency → treatable with CoQ10 15-30 mg/kg/d!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: SUPPORTIVE CARE -->
+  <div class="step-card">
+    <div class="step-title"><i class="fas fa-heartbeat"></i> 2. Supportive care (all patients)</div>
+    <div class="grid-2col">
+      <div style="background:#ecf5fb; padding:1rem 1.4rem; border-radius:24px;">
+        <p><strong>BP target</strong> <span class="info-badge">SBP < 120</span></p>
+        <p><strong>RAAS blockade</strong> (ACEi or ARB) max tolerated</p>
+        <p><strong>Sodium</strong> < 2 g/d · <strong>Protein</strong> 0.6-0.8 g/kg/d</p>
+      </div>
+      <div style="background:#f2faff; padding:1rem 1.4rem; border-radius:24px; border:1px solid #d2e5f5;">
+        <strong>Edema:</strong> Diuretics PRN. Avoid ACEi+ARB combo.
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: TREATMENT -->
+  <div class="step-card">
+    <div class="step-title"><i class="fas fa-prescription-bottle"></i> 3. Targeted therapy</div>
+    <div id="treatmentDisplay" class="result-box">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <strong>Current: </strong>
+        <span id="selectedTypeLabel" style="background:#1a4a6f; color:white; padding:0.2rem 1.4rem; border-radius:60px;">Primary FSGS</span>
+      </div>
+      <div id="treatmentDetail" style="margin-top:1.2rem;"></div>
+    </div>
+    <div style="margin-top:0.8rem; display:flex; flex-wrap:wrap; gap:12px; background:#f4faff; padding:0.6rem 1.4rem; border-radius:60px;">
+      <span style="font-weight:500;">Re-evaluate:</span>
+      <label><input type="radio" name="fstype2" value="primary" checked> Primary</label>
+      <label><input type="radio" name="fstype2" value="secondary"> Secondary</label>
+      <label><input type="radio" name="fstype2" value="genetic"> Genetic</label>
+      <label><input type="radio" name="fstype2" value="unknown"> Undetermined</label>
+    </div>
+  </div>
+
+  <!-- STEP 4: FOLLOW-UP TABLE + GRAPH -->
+  <div class="step-card">
+    <div class="step-title"><i class="fas fa-chart-bar"></i> 4. Serial monitoring</div>
+    <div class="table-responsive">
+      <table class="followup-table">
+        <thead><tr><th>Timepoint</th><th>Date</th><th>eGFR</th><th>Proteinuria (g/d)</th><th>ACR</th><th>Albumin</th><th>BP</th><th>Weight</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="followupTableBody">
+          <tr><td>Baseline</td><td><input type="date" value="2026-01-15" style="width:120px;"></td><td contenteditable="true">72</td><td contenteditable="true">6.2</td><td contenteditable="true">5200</td><td contenteditable="true">2.8</td><td contenteditable="true">142/88</td><td contenteditable="true">78</td><td><span class="pill orange">Active</span></td><td><button class="btn-reset btn-delete-row" style="padding:0.2rem 0.6rem;font-size:0.7rem;"><i class="fas fa-trash"></i></button></td></tr>
+          <tr><td>Month 3</td><td><input type="date" value="2026-04-15" style="width:120px;"></td><td contenteditable="true">68</td><td contenteditable="true">3.8</td><td contenteditable="true">2800</td><td contenteditable="true">3.2</td><td contenteditable="true">134/82</td><td contenteditable="true">76.8</td><td><span class="pill" style="background:#e67e22;">Partial</span></td><td><button class="btn-reset btn-delete-row" style="padding:0.2rem 0.6rem;font-size:0.7rem;"><i class="fas fa-trash"></i></button></td></tr>
+          <tr><td>Month 6</td><td><input type="date" value="2026-07-15" style="width:120px;"></td><td contenteditable="true">65</td><td contenteditable="true">2.1</td><td contenteditable="true">1500</td><td contenteditable="true">3.5</td><td contenteditable="true">128/78</td><td contenteditable="true">76.0</td><td><span class="pill green">Improving</span></td><td><button class="btn-reset btn-delete-row" style="padding:0.2rem 0.6rem;font-size:0.7rem;"><i class="fas fa-trash"></i></button></td></tr>
+          <tr><td>Month 12</td><td><input type="date" value="2027-01-15" style="width:120px;"></td><td contenteditable="true">67</td><td contenteditable="true">0.4</td><td contenteditable="true">280</td><td contenteditable="true">3.9</td><td contenteditable="true">120/74</td><td contenteditable="true">75.0</td><td><span class="pill green">Remission</span></td><td><button class="btn-reset btn-delete-row" style="padding:0.2rem 0.6rem;font-size:0.7rem;"><i class="fas fa-trash"></i></button></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <button class="btn-primary" id="addRowBtn"><i class="fas fa-plus"></i> Add visit</button>
+    <div class="chart-container"><canvas id="dualAxisChart"></canvas></div>
+  </div>
+
+  <!-- STEP 5: EDITABLE GANTT CHART -->
+  <div class="step-card">
+    <div class="step-title"><i class="fas fa-calendar-alt"></i> 5. Treatment Gantt Chart · Edit Durations</div>
+    <p style="font-size:0.9rem; color:#5a7d9a; margin-bottom:1rem;">
+      <i class="fas fa-edit"></i> Edit start/end months below. Chart updates on button click.
+    </p>
+    <div class="table-responsive">
+      <table class="med-edit-table" id="medEditTable">
+        <thead><tr><th>Medication</th><th>Class</th><th>Start Month</th><th>End Month</th><th>Duration</th><th>Indication</th></tr></thead>
+        <tbody id="medEditTableBody"></tbody>
+      </table>
+    </div>
+    <div style="display:flex; gap:1rem; flex-wrap:wrap; margin:0.5rem 0;">
+      <button class="btn-primary" id="updateGanttBtn"><i class="fas fa-sync-alt"></i> Update Gantt Chart</button>
+      <button class="btn-reset" id="resetMedsBtn"><i class="fas fa-undo-alt"></i> Reset defaults</button>
+      <button class="btn-small" id="addMedBtn"><i class="fas fa-plus"></i> Add medication</button>
+    </div>
+    <div class="gantt-container"><canvas id="ganttChart"></canvas></div>
+  </div>
+
+  <!-- STEP 6: PHARMACOPEIA -->
+  <div class="step-card">
+    <div class="step-title"><i class="fas fa-book-medical"></i> 6. Complete FSGS Pharmacopeia</div>
+    <div class="med-table-scroll">
+      <table class="med-table">
+        <thead><tr><th>Drug</th><th>Class</th><th>Dosing</th><th>Indication</th><th>Monitoring</th><th>Adverse Effects</th></tr></thead>
+        <tbody>
+          <tr style="background:#eaf2f8;"><td colspan="6"><strong>IMMUNOSUPPRESSANTS</strong></td></tr>
+          <tr><td class="drug-name">Prednisone</td><td>Corticosteroid</td><td>1 mg/kg/d (max 80mg) × 4-16 wks, taper 6-9 mo</td><td><span class="pill green">1st line</span></td><td>Weight, BP, glucose, bone density</td><td>Weight gain, DM, osteoporosis, infection</td></tr>
+          <tr><td class="drug-name">Tacrolimus</td><td>CNI</td><td>0.05-0.1 mg/kg/d, trough 5-10 ng/mL</td><td><span class="pill orange">Steroid-resistant</span></td><td>Trough levels, Cr, K+, glucose</td><td>Nephrotoxicity, hyperglycemia, tremor</td></tr>
+          <tr><td class="drug-name">Cyclosporine</td><td>CNI</td><td>3-5 mg/kg/d, trough 100-200 ng/mL</td><td><span class="pill orange">Steroid-resistant</span></td><td>Trough levels, Cr, K+, Mg2+</td><td>Nephrotoxicity, HTN, gingival hyperplasia</td></tr>
+          <tr><td class="drug-name">Rituximab</td><td>Anti-CD20</td><td>375 mg/m² IV weekly × 4</td><td><span class="pill blue">Relapsing</span></td><td>CBC, CD20, HBV/HCV screen</td><td>Infusion reaction, infection, HBV reactivation</td></tr>
+          <tr style="background:#eaf2f8;"><td colspan="6"><strong>RAAS BLOCKADE</strong></td></tr>
+          <tr><td class="drug-name">Lisinopril</td><td>ACEi</td><td>5-40 mg/d</td><td><span class="pill teal">All FSGS</span></td><td>Cr, K+ at 1-2 wks</td><td>Cough, hyperkalemia, angioedema</td></tr>
+          <tr><td class="drug-name">Losartan</td><td>ARB</td><td>25-100 mg/d</td><td><span class="pill teal">All FSGS</span></td><td>Cr, K+ at 1-2 wks</td><td>Hyperkalemia, dizziness</td></tr>
+          <tr style="background:#eaf2f8;"><td colspan="6"><strong>DUAL MECHANISM (2026)</strong></td></tr>
+          <tr><td class="drug-name">Sparsentan (Filspari®)</td><td>ERA+ARB</td><td>200-400 mg/d</td><td><span class="pill gold">FDA 2026</span></td><td>LFTs monthly (REMS), Cr, K+, pregnancy test</td><td>Hepatotoxicity, hypotension, teratogenicity</td></tr>
+          <tr style="background:#eaf2f8;"><td colspan="6"><strong>DIURETICS & ADJUNCTIVE</strong></td></tr>
+          <tr><td class="drug-name">Furosemide</td><td>Loop Diuretic</td><td>20-600 mg/d</td><td><span class="pill teal">Edema</span></td><td>Weight, Cr, K+, Mg2+</td><td>Hypokalemia, dehydration, ototoxicity</td></tr>
+          <tr><td class="drug-name">Dapagliflozin</td><td>SGLT2i</td><td>10 mg/d (eGFR ≥25)</td><td><span class="pill blue">Emerging</span></td><td>eGFR, DKA risk, volume</td><td>Genital infections, DKA</td></tr>
+          <tr><td class="drug-name">Atorvastatin</td><td>Statin</td><td>10-40 mg/d</td><td><span class="pill teal">All FSGS</span></td><td>Lipids q3-6mo, LFTs</td><td>Myalgia, transaminitis</td></tr>
+          <tr><td class="drug-name">Warfarin/Apixaban</td><td>Anticoagulant</td><td>INR 2-3 / 5mg BID</td><td><span class="pill red">Alb < 2.0</span></td><td>INR / renal function</td><td>Bleeding</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footnote">
+    <i class="fas fa-clipboard-list"></i> <strong>Summary:</strong> Primary → steroids/CNI/sparsentan. Genetic → supportive care ± CoQ10. 
+    <strong>Test genetics if:</strong> age < 25, African ancestry (APOL1), steroid-resistant, familial, syndromic.
+    <button class="btn-reset" id="resetBtn">Reset to Primary</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ============ STATE ============
+  let currentFSGSType = 'primary';
+  let dualAxisChart = null;
+  let ganttChart = null;
+
+  // ============ DEFAULT MEDICATIONS ============
+  function getDefaultMeds(type) {
+    const all = {
+      primary: [
+        { name: 'RAAS Blockade', cls: 'RAAS', start: 0, end: 12, ind: 'All patients' },
+        { name: 'Prednisone (induction)', cls: 'Steroid', start: 0, end: 4, ind: '1st line' },
+        { name: 'Prednisone (taper)', cls: 'Steroid', start: 4, end: 9, ind: 'If responding' },
+        { name: 'Sparsentan', cls: 'ERA+ARB', start: 3, end: 12, ind: 'FDA 2026' },
+        { name: 'Tacrolimus (if SR)', cls: 'CNI', start: 4, end: 12, ind: 'Steroid-resistant' },
+        { name: 'Rituximab (if relapse)', cls: 'Anti-CD20', start: 6, end: 12, ind: 'Relapsing' },
+        { name: 'Furosemide (PRN)', cls: 'Diuretic', start: 0, end: 3, ind: 'Edema' },
+        { name: 'Atorvastatin', cls: 'Statin', start: 0, end: 12, ind: 'Lipids' },
+      ],
+      secondary: [
+        { name: 'RAAS Blockade', cls: 'RAAS', start: 0, end: 12, ind: 'All patients' },
+        { name: 'Treat Underlying Cause', cls: 'Variable', start: 0, end: 12, ind: 'Essential' },
+        { name: 'SGLT2i (if obese)', cls: 'SGLT2i', start: 1, end: 12, ind: 'Adjunctive' },
+        { name: 'Furosemide (PRN)', cls: 'Diuretic', start: 0, end: 6, ind: 'Edema' },
+        { name: 'Atorvastatin', cls: 'Statin', start: 0, end: 12, ind: 'Lipids' },
+      ],
+      genetic: [
+        { name: 'RAAS Blockade', cls: 'RAAS', start: 0, end: 12, ind: 'All patients' },
+        { name: 'Genetic Counseling', cls: 'Supportive', start: 0, end: 3, ind: 'Essential' },
+        { name: 'CoQ10 (if COQ2 mut)', cls: 'Supplement', start: 0, end: 12, ind: 'COQ2 mutation' },
+        { name: 'Atorvastatin', cls: 'Statin', start: 0, end: 12, ind: 'Lipids' },
+      ],
+      unknown: [
+        { name: 'RAAS Blockade', cls: 'RAAS', start: 0, end: 12, ind: 'All patients' },
+        { name: 'Diagnostic Workup', cls: 'Eval', start: 0, end: 3, ind: 'Essential' },
+        { name: 'Empiric Steroid Trial', cls: 'Steroid', start: 2, end: 6, ind: 'If nephrotic' },
+        { name: 'Atorvastatin', cls: 'Statin', start: 0, end: 12, ind: 'Lipids' },
+      ]
+    };
+    return JSON.parse(JSON.stringify(all[type] || all.primary));
+  }
+
+  let currentMeds = getDefaultMeds('primary');
+
+  // ============ MED EDIT TABLE ============
+  function renderMedEditTable() {
+    const tbody = document.getElementById('medEditTableBody');
+    tbody.innerHTML = '';
+    currentMeds.forEach((med, i) => {
+      const duration = med.end - med.start;
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td><strong>${med.name}</strong></td>
+        <td>${med.cls}</td>
+        <td><input type="number" min="0" max="12" value="${med.start}" data-idx="${i}" data-field="start" class="med-input" style="width:55px;"></td>
+        <td><input type="number" min="0" max="12" value="${med.end}" data-idx="${i}" data-field="end" class="med-input" style="width:55px;"></td>
+        <td><span id="dur-${i}">${duration} mo</span></td>
+        <td><span class="pill teal">${med.ind}</span></td>
+      `;
+      tbody.appendChild(row);
+    });
+    
+    // Add event listeners to inputs
+    document.querySelectorAll('.med-input').forEach(input => {
+      input.addEventListener('input', function() {
+        const idx = parseInt(this.dataset.idx);
+        const field = this.dataset.field;
+        let val = parseInt(this.value) || 0;
+        val = Math.max(0, Math.min(12, val));
+        this.value = val;
+        currentMeds[idx][field] = val;
+        document.getElementById('dur-' + idx).textContent = (currentMeds[idx].end - currentMeds[idx].start) + ' mo';
+      });
+    });
+  }
+
+  // ============ GANTT CHART ============
+  function updateGanttChart() {
+    const ctx = document.getElementById('ganttChart').getContext('2d');
+    if (ganttChart) ganttChart.destroy();
+
+    const colors = [
+      'rgba(26,107,158,0.85)', 'rgba(39,174,96,0.85)', 'rgba(39,174,96,0.5)',
+      'rgba(184,134,11,0.85)', 'rgba(155,89,182,0.85)', 'rgba(41,128,185,0.85)',
+      'rgba(149,165,166,0.85)', 'rgba(231,76,60,0.75)', 'rgba(22,160,133,0.85)',
+      'rgba(243,156,18,0.85)', 'rgba(142,68,173,0.85)', 'rgba(52,73,94,0.85)'
+    ];
+
+    const labels = currentMeds.map(m => m.name);
+    
+    // Create floating bar data: each bar is [start, end]
+    const barData = currentMeds.map((m, i) => ({
+      x: [m.start, m.end],
+      y: labels[i]
+    }));
+
+    const datasets = [{
+      label: 'Treatment Duration',
+      data: barData,
+      backgroundColor: currentMeds.map((_, i) => colors[i % colors.length]),
+      borderColor: currentMeds.map((_, i) => colors[i % colors.length].replace('0.85', '1')),
+      borderWidth: 1.5,
+      borderRadius: 6,
+      borderSkipped: false,
+      barPercentage: 0.7,
+      categoryPercentage: 0.8
+    }];
+
+    ganttChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: datasets
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: function(items) { return items[0].label; },
+              label: function(ctx) {
+                const data = ctx.raw;
+                const start = data.x[0];
+                const end = data.x[1];
+                return `Month ${start} → Month ${end} (${end - start} months)`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            title: { display: true, text: 'Months from Treatment Start', font: { size: 13 } },
+            min: 0,
+            max: 12,
+            ticks: { stepSize: 1, callback: v => 'M' + v, font: { size: 11 } },
+            grid: { color: 'rgba(0,0,0,0.06)' }
+          },
+          y: {
+            title: { display: true, text: '', font: { size: 13 } },
+            ticks: { font: { size: 11 }, autoSkip: false },
+            grid: { display: false }
+          }
+        }
+      },
+      plugins: [{
+        id: 'durationLabels',
+        afterDatasetsDraw: function(chart) {
+          const ctx = chart.ctx;
+          const meta = chart.getDatasetMeta(0);
+          if (!meta || !meta.data) return;
+          
+          meta.data.forEach((bar, i) => {
+            if (!bar) return;
+            const data = chart.data.datasets[0].data[i];
+            if (!data || !data.x || data.x.length < 2) return;
+            
+            const start = data.x[0];
+            const end = data.x[1];
+            const duration = end - start;
+            const xScale = chart.scales.x;
+            const yScale = chart.scales.y;
+            
+            const barStartX = xScale.getPixelForValue(start);
+            const barEndX = xScale.getPixelForValue(end);
+            const barCenterX = (barStartX + barEndX) / 2;
+            const barY = yScale.getPixelForValue(labels[i]);
+            
+            ctx.save();
+            ctx.font = 'bold 11px "Segoe UI", Roboto, sans-serif';
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.3)';
+            ctx.shadowBlur = 2;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(duration + ' mo', barCenterX, barY);
+            ctx.restore();
+          });
+        }
+      }]
+    });
+  }
+
+  // ============ DUAL AXIS CHART ============
+  function updateDualAxisChart() {
+    const rows = document.querySelectorAll('#followupTableBody tr');
+    const labels = [], egfr = [], prot = [], acr = [];
+    rows.forEach(row => {
+      const cells = row.querySelectorAll('td');
+      labels.push(cells[0].textContent.trim());
+      egfr.push(parseFloat(cells[2].textContent) || 0);
+      prot.push(parseFloat(cells[3].textContent) || 0);
+      acr.push(parseFloat(cells[4].textContent) || 0);
+    });
+
+    const ctx = document.getElementById('dualAxisChart').getContext('2d');
+    if (dualAxisChart) dualAxisChart.destroy();
+
+    dualAxisChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          { label: 'eGFR', data: egfr, borderColor: '#1a6b9e', borderWidth: 3, yAxisID: 'y', tension: 0.3, fill: true, backgroundColor: 'rgba(26,107,158,0.1)' },
+          { label: 'Proteinuria (g/d)', data: prot, borderColor: '#c0392b', borderWidth: 2.5, yAxisID: 'y1', tension: 0.3, borderDash: [5,5] },
+          { label: 'ACR (mg/g)', data: acr, borderColor: '#e67e22', borderWidth: 2, yAxisID: 'y2', tension: 0.3, borderDash: [2,2], hidden: true }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } },
+        scales: {
+          y: { type: 'linear', position: 'left', title: { display: true, text: 'eGFR', color: '#1a6b9e' }, min: 0, max: 120 },
+          y1: { type: 'linear', position: 'right', title: { display: true, text: 'Proteinuria (g/d)', color: '#c0392b' }, min: 0, max: 10, grid: { drawOnChartArea: false } },
+          y2: { type: 'linear', position: 'right', title: { display: true, text: 'ACR (mg/g)', color: '#e67e22' }, min: 0, max: 6000, grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+  }
+
+  // ============ TREATMENT RENDERING ============
+  function renderTreatment(type) {
+    const labelMap = { primary: 'Primary FSGS', secondary: 'Secondary FSGS', genetic: 'Genetic FSGS', unknown: 'Undetermined' };
+    document.getElementById('selectedTypeLabel').textContent = labelMap[type] || 'Primary FSGS';
+    
+    let html = '';
+    if (type === 'primary') {
+      html = `<span class="pill green">1st line</span> <strong>Prednisone 1 mg/kg/d</strong> × 4-16 wks, taper 6-9 mo<br>
+        <span class="pill orange">Steroid-resistant</span> → CNI (tacrolimus/cyclosporine) or <strong>Sparsentan</strong><br>
+        <span class="pill blue">Alternative</span> Rituximab, MMF for relapsing/refractory`;
+    } else if (type === 'secondary') {
+      html = `<span class="pill red">NO immunosuppression</span> Treat underlying cause (HIV ART, stop drug, weight loss)<br>
+        RAAS blockade + BP control + diuretics PRN`;
+    } else if (type === 'genetic') {
+      html = `<span class="pill red">NO immunosuppression</span> Supportive care + RAAS blockade<br>
+        <span class="pill purple">COQ2 mutation</span> → CoQ10 15-30 mg/kg/d<br>
+        Genetic counseling + family screening`;
+    } else {
+      html = `<span class="pill" style="background:#95a5a6;">Evaluate further</span> Genetic panel, infection screen<br>
+        Consider empiric steroid trial if nephrotic with close monitoring`;
+    }
+    document.getElementById('treatmentDetail').innerHTML = html;
+  }
+
+  // ============ EVENT HANDLERS ============
+  function onTypeChange(val) {
+    currentFSGSType = val;
+    currentMeds = getDefaultMeds(val);
+    renderMedEditTable();
+    renderTreatment(val);
+    updateGanttChart();
+    localStorage.setItem('fsgs-type', val);
+  }
+
+  document.querySelectorAll('input[name="fstype"]').forEach(r => {
+    r.addEventListener('change', e => {
+      document.querySelectorAll('input[name="fstype2"]').forEach(r2 => r2.checked = (r2.value === e.target.value));
+      onTypeChange(e.target.value);
+    });
+  });
+  document.querySelectorAll('input[name="fstype2"]').forEach(r => {
+    r.addEventListener('change', e => {
+      document.querySelectorAll('input[name="fstype"]').forEach(r2 => r2.checked = (r2.value === e.target.value));
+      onTypeChange(e.target.value);
+    });
+  });
+
+  document.getElementById('updateGanttBtn').addEventListener('click', () => {
+    // Re-read values from inputs
+    document.querySelectorAll('.med-input').forEach(input => {
+      const idx = parseInt(input.dataset.idx);
+      const field = input.dataset.field;
+      currentMeds[idx][field] = parseInt(input.value) || 0;
+    });
+    updateGanttChart();
+  });
+
+  document.getElementById('resetMedsBtn').addEventListener('click', () => {
+    currentMeds = getDefaultMeds(currentFSGSType);
+    renderMedEditTable();
+    updateGanttChart();
+  });
+
+  document.getElementById('addMedBtn').addEventListener('click', () => {
+    currentMeds.push({ name: 'New Drug', cls: 'Custom', start: 0, end: 6, ind: 'Custom' });
+    renderMedEditTable();
+    updateGanttChart();
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    onTypeChange('primary');
+    document.querySelectorAll('input[name="fstype"]').forEach(r => r.checked = (r.value === 'primary'));
+    document.querySelectorAll('input[name="fstype2"]').forEach(r => r.checked = (r.value === 'primary'));
+  });
+
+  // Follow-up table
+  document.getElementById('addRowBtn').addEventListener('click', () => {
+    const tbody = document.getElementById('followupTableBody');
+    const row = document.createElement('tr');
+    row.innerHTML = `<td contenteditable="true">New Visit</td><td><input type="date" style="width:120px;"></td>
+      <td contenteditable="true">--</td><td contenteditable="true">--</td><td contenteditable="true">--</td>
+      <td contenteditable="true">--</td><td contenteditable="true">--/--</td><td contenteditable="true">--</td>
+      <td><span class="pill" style="background:#95a5a6;">Pending</span></td>
+      <td><button class="btn-reset btn-delete-row" style="padding:0.2rem 0.6rem;font-size:0.7rem;"><i class="fas fa-trash"></i></button></td>`;
+    tbody.appendChild(row);
+    row.querySelectorAll('[contenteditable="true"]').forEach(c => c.addEventListener('blur', updateDualAxisChart));
+    row.querySelector('.btn-delete-row').addEventListener('click', function() { row.remove(); updateDualAxisChart(); });
+    updateDualAxisChart();
+  });
+
+  document.querySelectorAll('.btn-delete-row').forEach(btn => {
+    btn.addEventListener('click', function() { this.closest('tr').remove(); updateDualAxisChart(); });
+  });
+  document.querySelectorAll('#followupTableBody [contenteditable="true"]').forEach(c => {
+    c.addEventListener('blur', updateDualAxisChart);
+  });
+
+  // ============ INIT ============
+  function init() {
+    const saved = localStorage.getItem('fsgs-type');
+    if (saved) {
+      currentFSGSType = saved;
+      document.querySelectorAll('input[name="fstype"]').forEach(r => r.checked = (r.value === saved));
+      document.querySelectorAll('input[name="fstype2"]').forEach(r => r.checked = (r.value === saved));
+    }
+    currentMeds = getDefaultMeds(currentFSGSType);
+    renderMedEditTable();
+    renderTreatment(currentFSGSType);
+    updateGanttChart();
+    updateDualAxisChart();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
